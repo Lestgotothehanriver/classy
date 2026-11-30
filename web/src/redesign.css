@@ -1593,8 +1593,7 @@ dialog.teacher-profile-modal {
   min-height: var(--auth-control-height);
   font-size: var(--auth-button-size);
 }
-.auth-page-body .form input.auth-phone-verified:disabled,
-.auth-page-body .btn.auth-phone-verified:disabled {
+.auth-page-body .form input.auth-phone-verified:disabled {
   background-color: #e9eaec;
   color: #727883;
   cursor: not-allowed;

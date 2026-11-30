@@ -389,12 +389,14 @@ export function Auth({ initial = "login" }) {
                   placeholder="'-' 없이 전화번호를 입력해주세요."
                 />
                 <FieldError message={fieldErrors.phone} />
-                {verified && <small role="status">휴대전화 인증을 완료했습니다.</small>}
-                {sent && !verified && <small role="status">인증번호를 보냈습니다. 수신한 문자를 확인해 주세요.</small>}
+                {verified && <small role="status">휴대전화 인증을 완료했어요.</small>}
+                {sent && !verified && <small role="status">인증번호를 보냈어요. 수신한 문자를 확인해 주세요.</small>}
               </label>
-              <Btn type="button" className={verified ? "auth-phone-verified" : ""} disabled={busy || verified || resendSeconds > 0} onClick={() => sms(false)}>
-                {verified ? "인증 완료" : resendSeconds > 0 ? `인증번호 다시 받기 (${resendSeconds}초)` : sent ? "인증번호 다시 받기" : "인증번호 받기"}
-              </Btn>
+              {!verified && (
+                <Btn type="button" disabled={busy || resendSeconds > 0} onClick={() => sms(false)}>
+                  {resendSeconds > 0 ? `인증번호 다시 받기 (${resendSeconds}초)` : sent ? "인증번호 다시 받기" : "인증번호 받기"}
+                </Btn>
+              )}
               {sent && !verified && (
                 <div className="form">
                   <label>

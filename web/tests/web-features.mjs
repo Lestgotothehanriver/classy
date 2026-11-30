@@ -167,7 +167,7 @@ try {
   assert.equal(await page.getByText("휴대전화 인증을 완료했습니다.").count(), 1);
   assert.equal(await page.getByText("인증번호를 보냈습니다. 수신한 문자를 확인해 주세요.").count(), 0);
   assert.equal(await page.locator('input[type="tel"]').isDisabled(), true);
-  assert.equal(await page.getByRole("button", { name: "인증 완료", exact: true }).isDisabled(), true);
+  assert.equal(await page.getByRole("button", { name: "인증 완료", exact: true }).count(), 0);
   assert.equal(await page.getByRole("button", { name: /인증번호 다시 받기/ }).count(), 0);
   await page.getByLabel("비밀번호", { exact: true }).fill("TestPassword1!");
   await page.getByLabel("비밀번호 확인", { exact: true }).fill("TestPassword1!");
