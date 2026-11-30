@@ -1149,7 +1149,8 @@ class SendAuthSMSAPIView(APIView):
         )
         
         return Response({
-            "message": "인증번호가 발송되었습니다."
+            "message": "인증번호가 발송되었습니다.",
+            "expires_in": int(PHONE_VERIFICATION_EXPIRY.total_seconds()),
         }, status=status.HTTP_200_OK)
 
 
@@ -1261,7 +1262,7 @@ class RequestPasswordResetAPIView(APIView):
                 purpose=PhoneVerification.Purpose.PASSWORD_RESET,
             )
         return Response(
-            {"message": "인증번호가 발송되었습니다."},
+            {"message": "인증번호가 발송되었습니다.", "expires_in": settings.PHONE_VERIFICATION_TTL_SECONDS},
             status=status.HTTP_200_OK,
         )
 

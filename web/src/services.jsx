@@ -573,7 +573,7 @@ function Account({ onLogout }) {
         >
           <label>
             인증번호
-            <input name="code" required inputMode="numeric" maxLength={6} />
+            <input name="code" required inputMode="numeric" maxLength={6} placeholder="인증번호를 입력해주세요.(6자리)" />
           </label>
         </ActionForm>
       )}

@@ -206,6 +206,7 @@ class PhoneVerificationTests(APITestCase):
         response = self.client.post(self.send_url, {"phone_number": self.phone})
         self.assertEqual(response.status_code, 200)
         self.assertNotIn("code", response.data)
+        self.assertEqual(response.data["expires_in"], 180)
         
         from config.apps.accounts.models import PhoneVerification
         verification = PhoneVerification.objects.filter(phone=self.phone).first()
@@ -388,6 +389,8 @@ class PasswordResetAPIViewTests(APITestCase):
         )
         self.assertEqual(request_response.status_code, 200)
         self.assertNotIn("code", request_response.data)
+        from django.conf import settings
+        self.assertEqual(request_response.data["expires_in"], settings.PHONE_VERIFICATION_TTL_SECONDS)
         self.mock_send_sms.assert_called_once()
 
         verification = PhoneVerification.objects.get(

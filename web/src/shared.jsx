@@ -197,6 +197,8 @@ export function AcademicFields({
   studentNumber = "",
   showRequiredLabel = false,
   schoolSearch = false,
+  errors = {},
+  onFieldChange,
 }) {
   const [schools, setSchools] = useState([]);
   const [loadError, setLoadError] = useState("");
@@ -252,6 +254,7 @@ export function AcademicFields({
     setSelectedSchool(school || null);
     setSelectedDepartment("");
     setIsSchoolSearchOpen(false);
+    onFieldChange?.("university");
   }
 
   return (
@@ -295,6 +298,7 @@ export function AcademicFields({
             ))}
           </select>
         )}
+        {errors.university && <span className="error" role="alert">{errors.university}</span>}
       </label>
       {loadError && <p className="error">{loadError}</p>}
       <label>
@@ -315,6 +319,7 @@ export function AcademicFields({
             </option>
           ))}
         </select>
+        {errors.department && <span className="error" role="alert">{errors.department}</span>}
       </label>
       <label>
         <FieldLabel required={showRequiredLabel}>입학연도 (학번)</FieldLabel>
@@ -328,6 +333,7 @@ export function AcademicFields({
             </option>
           ))}
         </select>
+        {errors.student_number && <span className="error" role="alert">{errors.student_number}</span>}
       </label>
       {schoolSearch && isSchoolSearchOpen && (
         <SchoolSearchModal
@@ -349,6 +355,8 @@ export function RegionFields({
   required = false,
   showRequiredLabel = false,
   onChange,
+  error,
+  onFieldChange,
 }) {
   const initial = regions.find(([, region]) => region === value)?.[1] || value;
   const [province, ...districtParts] = String(initial || "").split(" ");
@@ -378,6 +386,7 @@ export function RegionFields({
           onChange={(event) => {
             setSelectedProvince(event.target.value);
             setSelectedDistrict("");
+            onFieldChange?.();
           }}
           required={required}
         >
@@ -391,7 +400,7 @@ export function RegionFields({
         <select
           aria-label={`${label} 시·군·구`}
           value={selectedDistrict}
-          onChange={(event) => setSelectedDistrict(event.target.value)}
+          onChange={(event) => { setSelectedDistrict(event.target.value); onFieldChange?.(); }}
           disabled={!selectedProvince}
           required={required}
         >
@@ -404,6 +413,7 @@ export function RegionFields({
         </select>
       </div>
       <input name={name} type="hidden" value={selectedRegion} />
+      {error && <span className="error" role="alert">{error}</span>}
     </label>
   );
 }

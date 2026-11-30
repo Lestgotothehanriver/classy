@@ -15,6 +15,7 @@ page.on("pageerror", (e) => errors.push(e.message));
 page.on("console",m=>{if(m.type()==="error")errors.push(m.text());});
 let role = "student",
   created = false,
+  phoneAlreadyRegistered = false,
   settleableRevenue = 1000,
   lectureCatalogRequests = 0;
 const subjects = [
@@ -81,12 +82,14 @@ await page.route("**/api/**", async (route) => {
         : req.postData(),
     });
   if (path === "/accounts/subjects/") d = subjects;
+  else if (path === "/accounts/check-phone/") d = { exists: phoneAlreadyRegistered };
   else if (
     path === "/accounts/check-email/" ||
     path === "/accounts/check-username/"
   )
     d = { available: true };
-  else if (path === "/accounts/send-auth-sms/") d = { message: "sent" };
+  else if (path === "/accounts/send-auth-sms/") d = { message: "sent", expires_in: 180 };
+  else if (path === "/accounts/password-reset/request/") d = { message: "sent", expires_in: 300 };
   else if (path === "/accounts/verify-auth-sms/") d = { message: "verified" };
   else if (path === "/accounts/password-reset/verify/")
     d = { reset_token: "one-time-test-token" };
@@ -149,11 +152,23 @@ try {
   await page.getByLabel("이메일", { exact: true }).fill("test@example.invalid");
   await page.getByLabel("이름", { exact: true }).fill("웹 회원");
   await page.getByLabel("휴대전화 번호", { exact: true }).fill("01012345678");
+  phoneAlreadyRegistered = true;
+  await page.getByRole("button", { name: "인증번호 받기", exact: true }).click();
+  await page.getByText("이미 가입된 휴대전화 번호입니다. 로그인 또는 비밀번호 찾기를 이용해 주세요.").waitFor();
+  assert.equal(await page.getByRole("alert").locator("..").locator('input[type="tel"]').count(), 1);
+  assert.equal(writes.filter((x) => x.path === "/accounts/send-auth-sms/").length, 0);
+  phoneAlreadyRegistered = false;
   await page
     .getByRole("button", { name: "인증번호 받기", exact: true })
     .click();
   await page.getByLabel("인증번호", { exact: true }).fill("123456");
   await page.getByRole("button", { name: "인증 확인", exact: true }).click();
+  await page.getByText("휴대전화 인증을 완료했습니다.").waitFor();
+  assert.equal(await page.getByText("휴대전화 인증을 완료했습니다.").count(), 1);
+  assert.equal(await page.getByText("인증번호를 보냈습니다. 수신한 문자를 확인해 주세요.").count(), 0);
+  assert.equal(await page.locator('input[type="tel"]').isDisabled(), true);
+  assert.equal(await page.getByRole("button", { name: "인증 완료", exact: true }).isDisabled(), true);
+  assert.equal(await page.getByRole("button", { name: /인증번호 다시 받기/ }).count(), 0);
   await page.getByLabel("비밀번호", { exact: true }).fill("TestPassword1!");
   await page.getByLabel("비밀번호 확인", { exact: true }).fill("TestPassword1!");
   await page.getByLabel("닉네임", { exact: true }).fill("웹 회원");

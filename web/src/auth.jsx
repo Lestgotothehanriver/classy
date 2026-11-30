@@ -1,6 +1,6 @@
-import React, { useContext, useEffect, useState } from "react";
+import React, { useContext, useEffect, useRef, useState } from "react";
 import { Eye, EyeOff, Search } from "lucide-react";
-import { api } from "./api";
+import { api, errorText } from "./api";
 import {
   AcademicFields,
   Btn,
@@ -19,6 +19,14 @@ const authPaths = {
   reset: "/password-reset",
 };
 const authNoticeStorageKey = "classy_auth_notice";
+
+function fieldError(field, message) {
+  return Object.assign(new Error(message), { field });
+}
+
+function FieldError({ message }) {
+  return message ? <span className="error" role="alert">{message}</span> : null;
+}
 
 function formatPhoneNumber(value) {
   const digits = value.replace(/\D/g, "").slice(0, 11);
@@ -51,6 +59,12 @@ export function Auth({ initial = "login" }) {
   const { setUser, setRole, subjects } = useContext(Ctx);
   const mode = initial;
   const [role, roleSet] = useState("student");
+  const [fieldErrors, setFieldErrors] = useState({});
+  const formRef = useRef(null);
+  useEffect(() => {
+    if (Object.keys(fieldErrors).length)
+      formRef.current?.querySelector('[role="alert"]')?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [fieldErrors]);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const [phone, setPhone] = useState(""),
@@ -59,17 +73,20 @@ export function Auth({ initial = "login" }) {
     [verified, setVerified] = useState(false);
   const [resetToken, setResetToken] = useState("");
   const [resendAt, setResendAt] = useState(0);
+  const [expiresAt, setExpiresAt] = useState(0);
   const [now, setNow] = useState(Date.now());
   const resendSeconds = Math.max(0, Math.ceil((resendAt - now) / 1000));
+  const remainingSeconds = Math.max(0, Math.ceil((expiresAt - now) / 1000));
+  const expired = sent && !verified && expiresAt > 0 && remainingSeconds === 0;
   useEffect(() => {
-    if (!resendAt) return;
+    if (!resendAt && !expiresAt) return;
     const timer = setInterval(() => {
       const current = Date.now();
       setNow(current);
-      if (current >= resendAt) clearInterval(timer);
+      if (current >= Math.max(resendAt, expiresAt)) clearInterval(timer);
     }, 1000);
     return () => clearInterval(timer);
-  }, [resendAt]);
+  }, [resendAt, expiresAt]);
   const [notice, setNotice] = useState(() => {
     const savedNotice = sessionStorage.getItem(authNoticeStorageKey) || "";
     sessionStorage.removeItem(authNoticeStorageKey);
@@ -81,13 +98,35 @@ export function Auth({ initial = "login" }) {
   const [selectedSubjectIds, setSelectedSubjectIds] = useState([]);
   const [isSubjectPickerOpen, setIsSubjectPickerOpen] = useState(false);
   const [birthDate, setBirthDate] = useState("");
-  async function run(fn) {
+  function clearField(field) {
+    setFieldErrors((current) => {
+      if (!current[field]) return current;
+      const next = { ...current };
+      delete next[field];
+      return next;
+    });
+  }
+  async function run(fn, fallbackField) {
     setBusy(true);
     setError("");
+    setFieldErrors({});
+    setNotice("");
     try {
       await fn();
     } catch (e) {
-      setError(e.message);
+      const aliases = { first_name: "real_name", last_name: "real_name", studentsubject: "subjects", instructorsubject: "subjects", new_password: "password", new_password_confirm: "confirm" };
+      const fields = ["email", "real_name", "phone", "code", "password", "confirm", "user_name", "birth_date", "sex", "region", "subjects", "university", "department", "student_number", "instruction", "agreed_age", "agreed_terms", "agreed_privacy"];
+      const mapped = {};
+      if (e.field) mapped[e.field] = e.message;
+      else if (e.data && typeof e.data === "object" && !Array.isArray(e.data)) {
+        for (const [key, value] of Object.entries(e.data)) {
+          const field = aliases[key] || key;
+          if (fields.includes(field)) mapped[field] = errorText(value);
+        }
+      }
+      if (Object.keys(mapped).length) setFieldErrors(mapped);
+      else if (fallbackField) setFieldErrors({ [fallbackField]: e.message });
+      else setError(e.message);
     } finally {
       setBusy(false);
     }
@@ -116,10 +155,21 @@ export function Auth({ initial = "login" }) {
     }
   }
   function sms(verify) {
-    if (!verify && (busy || Date.now() < resendAt)) return;
+    if (!verify && (verified || busy || Date.now() < resendAt)) return;
+    if (verify && expiresAt && Date.now() >= expiresAt) {
+      setNow(Date.now());
+      return;
+    }
     run(async () => {
       if (!/^01\d{8,9}$/.test(phone))
-        throw new Error("휴대전화 번호를 확인해 주세요.");
+        throw fieldError("phone", "휴대전화 번호를 확인해 주세요.");
+      if (mode === "signup" && !verify) {
+        const phoneCheck = await api(
+          "/accounts/check-phone/?phone=" + encodeURIComponent(phone),
+        );
+        if (phoneCheck.exists)
+          throw fieldError("phone", "이미 가입된 휴대전화 번호입니다. 로그인 또는 비밀번호 찾기를 이용해 주세요.");
+      }
       const prefix =
         mode === "reset" ? "/accounts/password-reset/" : "/accounts/";
       const path =
@@ -130,23 +180,27 @@ export function Auth({ initial = "login" }) {
           : verify
             ? "verify-auth-sms/"
             : "send-auth-sms/";
+      const requestStartedAt = Date.now();
       const result = await api(prefix + path, {
         method: "POST",
         body: { phone_number: phone, ...(verify ? { code } : {}) },
       });
       if (verify) {
         setVerified(true);
+        setResendAt(0);
+        setExpiresAt(0);
         setResetToken(result.reset_token || "");
-        setNotice("휴대전화 인증을 완료했습니다.");
       } else {
         const sentAt = Date.now();
         setNow(sentAt);
         setResendAt(sentAt + 60000);
+        const validity = Number(result?.expires_in);
+        setExpiresAt(Number.isFinite(validity) && validity > 0 ? requestStartedAt + validity * 1000 : 0);
+        setCode("");
         setSent(true);
         setVerified(false);
-        setNotice("인증번호를 보냈습니다. 수신한 문자를 확인해 주세요.");
       }
-    });
+    }, verify ? "code" : "phone");
   }
   function submit(e) {
     e.preventDefault();
@@ -161,12 +215,12 @@ export function Auth({ initial = "login" }) {
           }),
         );
       if (values.password !== values.confirm)
-        throw new Error("비밀번호가 서로 다릅니다.");
+        throw fieldError("confirm", "비밀번호가 서로 다릅니다.");
       if (!appPasswordPattern.test(values.password))
-        throw new Error(
+        throw fieldError("password",
           "비밀번호는 영문, 숫자, 특수문자를 포함해 8자 이상 16자 이하로 입력해주세요.",
         );
-      if (!verified) throw new Error("휴대전화 인증을 완료해 주세요.");
+      if (!verified) throw fieldError("phone", "휴대전화 인증을 완료해 주세요.");
       if (mode === "reset") {
         await api("/accounts/password-reset/confirm/", {
           method: "POST",
@@ -184,24 +238,24 @@ export function Auth({ initial = "login" }) {
       }
       const subjectLimit = role === "instructor" ? 3 : 9;
       if (!selectedSubjectIds.length)
-        throw new Error("관심 과목을 설정해주세요.");
+        throw fieldError("subjects", "관심 과목을 설정해주세요.");
       if (selectedSubjectIds.length > subjectLimit)
-        throw new Error(`과목은 최대 ${subjectLimit}개까지 선택할 수 있습니다.`);
+        throw fieldError("subjects", `과목은 최대 ${subjectLimit}개까지 선택할 수 있습니다.`);
       if (role === "instructor" && !values.university)
-        throw new Error("학교를 선택해주세요.");
+        throw fieldError("university", "학교를 선택해주세요.");
       const email = values.email.trim().toLowerCase();
       const emailCheck = await api(
         "/accounts/check-email/?email=" + encodeURIComponent(email),
       );
       if (!emailCheck.available)
-        throw new Error(
+        throw fieldError("email",
           "이미 사용 중인 이메일입니다. 로그인 또는 비밀번호 찾기를 이용해 주세요.",
         );
       const nameCheck = await api(
         "/accounts/check-username/?user_name=" +
           encodeURIComponent(values.user_name.trim()),
       );
-      if (!nameCheck.available) throw new Error("이미 사용 중인 닉네임입니다.");
+      if (!nameCheck.available) throw fieldError("user_name", "이미 사용 중인 닉네임입니다.");
       const selected = selectedSubjectIds;
       const name = splitRealName(values.real_name);
       const body = {
@@ -283,7 +337,7 @@ export function Auth({ initial = "login" }) {
           </Btn>
         </div>
       )}
-      <form className="form" onSubmit={submit}>
+      <form ref={formRef} className="form" onSubmit={submit} onChange={(event) => { if (event.target.name) clearField(event.target.name); }}>
         <fieldset disabled={busy} className="form-fields">
           {mode !== "reset" && (
             <label>
@@ -295,6 +349,7 @@ export function Auth({ initial = "login" }) {
                 required
                 placeholder="이메일 주소를 입력해주세요."
               />
+              <FieldError message={fieldErrors.email} />
             </label>
           )}
           {mode !== "login" && (
@@ -308,41 +363,60 @@ export function Auth({ initial = "login" }) {
                     autoComplete="name"
                     placeholder="실명을 입력해주세요."
                   />
+                  <FieldError message={fieldErrors.real_name} />
                 </label>
               )}
               <label>
                 <FieldLabel required>휴대전화 번호</FieldLabel>
                 <input
                   type="tel"
+                  aria-label="휴대전화 번호"
+                  className={verified ? "auth-phone-verified" : undefined}
                   value={formatPhoneNumber(phone)}
+                  disabled={verified}
                   onChange={(e) => {
                     setPhone(e.target.value.replace(/\D/g, "").slice(0, 11));
                     setVerified(false);
                     setSent(false);
+                    setExpiresAt(0);
+                    setCode("");
                     setResetToken("");
+                    clearField("phone");
                   }}
                   inputMode="numeric"
                   autoComplete="tel"
                   required
                   placeholder="'-' 없이 전화번호를 입력해주세요."
                 />
+                <FieldError message={fieldErrors.phone} />
+                {verified && <small role="status">휴대전화 인증을 완료했습니다.</small>}
+                {sent && !verified && <small role="status">인증번호를 보냈습니다. 수신한 문자를 확인해 주세요.</small>}
               </label>
-              <Btn type="button" disabled={busy || resendSeconds > 0} onClick={() => sms(false)}>
-                {resendSeconds > 0 ? `인증번호 다시 받기 (${resendSeconds}초)` : sent ? "인증번호 다시 받기" : "인증번호 받기"}
+              <Btn type="button" className={verified ? "auth-phone-verified" : ""} disabled={busy || verified || resendSeconds > 0} onClick={() => sms(false)}>
+                {verified ? "인증 완료" : resendSeconds > 0 ? `인증번호 다시 받기 (${resendSeconds}초)` : sent ? "인증번호 다시 받기" : "인증번호 받기"}
               </Btn>
               {sent && !verified && (
                 <div className="form">
                   <label>
                     인증번호
                     <input
+                      aria-label="인증번호"
                       inputMode="numeric"
                       value={code}
                       maxLength={6}
-                      onChange={(e) => setCode(e.target.value)}
+                      disabled={expired}
+                      onChange={(e) => { setCode(e.target.value); clearField("code"); }}
+                      placeholder="인증번호(6자리)를 입력해주세요."
                       autoComplete="one-time-code"
                     />
+                    <FieldError message={fieldErrors.code} />
+                    {expired ? (
+                      <small role="status">인증번호가 만료되었습니다. 다시 받아주세요.</small>
+                    ) : expiresAt > 0 && (
+                      <small>남은 유효시간 {String(Math.floor(remainingSeconds / 60)).padStart(2, "0")}:{String(remainingSeconds % 60).padStart(2, "0")}</small>
+                    )}
                   </label>
-                  <Btn type="button" onClick={() => sms(true)}>
+                  <Btn type="button" disabled={expired} onClick={() => sms(true)}>
                     인증 확인
                   </Btn>
                 </div>
@@ -380,6 +454,7 @@ export function Auth({ initial = "login" }) {
             {mode !== "login" && (
               <small>영문, 숫자, 특수문자를 포함해 8~16자로 입력해주세요.</small>
             )}
+            <FieldError message={fieldErrors.password} />
           </label>
           {mode !== "login" && (
             <label>
@@ -414,6 +489,7 @@ export function Auth({ initial = "login" }) {
                   )}
                 </button>
               </span>
+              <FieldError message={fieldErrors.confirm} />
             </label>
           )}
           {mode === "signup" && (
@@ -430,6 +506,7 @@ export function Auth({ initial = "login" }) {
                   placeholder="사용하실 닉네임을 입력해주세요."
                 />
                 <small>공백·특수문자 없이 2~13자로 입력해주세요.</small>
+                <FieldError message={fieldErrors.user_name} />
               </label>
               <div className="form-columns">
                 <label>
@@ -450,6 +527,7 @@ export function Auth({ initial = "login" }) {
                       생년월일 선택
                     </span>
                   </span>
+                  <FieldError message={fieldErrors.birth_date} />
                 </label>
                 <label>
                   <FieldLabel required>성별</FieldLabel>
@@ -460,9 +538,10 @@ export function Auth({ initial = "login" }) {
                     <option>남성</option>
                     <option>여성</option>
                   </select>
+                  <FieldError message={fieldErrors.sex} />
                 </label>
               </div>
-              <RegionFields required showRequiredLabel />
+              <RegionFields required showRequiredLabel error={fieldErrors.region} onFieldChange={() => clearField("region")} />
               <div className="chip-form-field">
               <div className="subject-field">
                 <FieldLabel required>
@@ -482,6 +561,7 @@ export function Auth({ initial = "login" }) {
                   <Search size={24} aria-hidden="true" />
                 </button>
               </div>
+              <FieldError message={fieldErrors.subjects} />
               {selectedSubjectIds.length > 0 && (
                 <div className="subject-chips" aria-label="선택된 관심 과목">
                   {selectedSubjectIds.map((subjectId) => {
@@ -509,10 +589,11 @@ export function Auth({ initial = "login" }) {
               </div>
               {role === "instructor" && (
                 <>
-                  <AcademicFields showRequiredLabel schoolSearch />
+                  <AcademicFields showRequiredLabel schoolSearch errors={fieldErrors} onFieldChange={clearField} />
                   <label>
                     <FieldLabel required>한 줄 소개</FieldLabel>
                     <textarea name="instruction" rows={3} required maxLength={300} />
+                    <FieldError message={fieldErrors.instruction} />
                   </label>
                   <p className="form-note">
                     가입 후 마이페이지에서 학력 인증 서류를 제출할 수 있습니다.
@@ -528,6 +609,7 @@ export function Auth({ initial = "login" }) {
                 />
                 <span>[필수] 만 14세 이상입니다.</span>
               </label>
+              <FieldError message={fieldErrors.agreed_age} />
               <label className="check-label">
                 <input
                   type="checkbox"
@@ -545,6 +627,7 @@ export function Auth({ initial = "login" }) {
                   보기
                 </button>
               </label>
+              <FieldError message={fieldErrors.agreed_terms} />
               <label className="check-label">
                 <input
                   type="checkbox"
@@ -562,13 +645,14 @@ export function Auth({ initial = "login" }) {
                   보기
                 </button>
               </label>
+              <FieldError message={fieldErrors.agreed_privacy} />
               <label className="check-label">
                 <input type="checkbox" name="marketing" />
                 [선택] 마케팅 정보 수신 동의
               </label>
             </>
           )}
-          {notice && (
+          {mode === "login" && notice && (
             <p role="status" className="form-note">
               {notice}
             </p>
@@ -593,7 +677,7 @@ export function Auth({ initial = "login" }) {
         <SubjectPicker
           subjects={subjects}
           selectedIds={selectedSubjectIds}
-          onChange={setSelectedSubjectIds}
+          onChange={(ids) => { setSelectedSubjectIds(ids); clearField("subjects"); }}
           onClose={() => setIsSubjectPickerOpen(false)}
           maxSelections={role === "instructor" ? 3 : 9}
         />
