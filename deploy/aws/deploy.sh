@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# Deploys the Classy web site and Django API through the SSH host alias.
+# Deploys the Classy web site, Django API and web Nginx configuration.
 set -Eeuo pipefail
 
 readonly DEPLOY_HOST="${DEPLOY_HOST:-classy-aws}"
@@ -14,6 +14,7 @@ usage() {
 Usage:
   bash deploy/aws/deploy.sh web
   bash deploy/aws/deploy.sh api
+  bash deploy/aws/deploy.sh nginx
   bash deploy/aws/deploy.sh all
   bash deploy/aws/deploy.sh rollback-web /var/www/classy-web/releases/<release>
 
@@ -123,6 +124,95 @@ done
 REMOTE
 }
 
+deploy_nginx() {
+  local candidate answer original_hash
+  candidate="$(ssh "$DEPLOY_HOST" 'mktemp /tmp/classy-web-nginx.XXXXXXXX')"
+  if [[ ! "$candidate" =~ ^/tmp/classy-web-nginx\.[A-Za-z0-9]+$ ]]; then
+    echo "Unexpected temporary file path; stopping." >&2
+    return 1
+  fi
+
+  if ! scp "$PROJECT_ROOT/web/deploy/nginx-locations.conf" "$DEPLOY_HOST:$candidate"; then
+    ssh "$DEPLOY_HOST" "rm -f -- '$candidate'" || true
+    return 1
+  fi
+
+  original_hash="$(ssh "$DEPLOY_HOST" "sudo sha256sum /etc/nginx/snippets/classy-web-locations.conf" | cut -d ' ' -f 1)" || {
+    ssh "$DEPLOY_HOST" "rm -f -- '$candidate'" || true
+    return 1
+  }
+  if [[ ! "$original_hash" =~ ^[0-9a-f]{64}$ ]]; then
+    echo "Could not verify the current Nginx configuration." >&2
+    ssh "$DEPLOY_HOST" "rm -f -- '$candidate'" || true
+    return 1
+  fi
+
+  if ! ssh "$DEPLOY_HOST" "bash -s -- '$candidate'" <<'REMOTE'
+set -Eeuo pipefail
+candidate="$1"
+target=/etc/nginx/snippets/classy-web-locations.conf
+sudo test -f "$target"
+sudo diff -u "$target" "$candidate" || result=$?
+if [ "${result:-0}" -gt 1 ]; then exit "$result"; fi
+REMOTE
+  then
+    ssh "$DEPLOY_HOST" "rm -f -- '$candidate'" || true
+    return 1
+  fi
+
+  if ssh "$DEPLOY_HOST" "sudo cmp -s /etc/nginx/snippets/classy-web-locations.conf '$candidate'"; then
+    echo "Nginx configuration is unchanged."
+    ssh "$DEPLOY_HOST" "rm -f -- '$candidate'"
+    return
+  fi
+
+  if [ ! -t 0 ]; then
+    echo "Interactive confirmation is required for Nginx changes." >&2
+    ssh "$DEPLOY_HOST" "rm -f -- '$candidate'" || true
+    return 1
+  fi
+  read -r -p "Apply this Nginx configuration? [y/N] " answer || answer=""
+  if [[ "$answer" != "y" && "$answer" != "Y" ]]; then
+    echo "Nginx configuration was not changed."
+    ssh "$DEPLOY_HOST" "rm -f -- '$candidate'"
+    return 1
+  fi
+
+  ssh "$DEPLOY_HOST" "bash -s -- '$candidate' '$original_hash'" <<'REMOTE'
+set -Eeuo pipefail
+candidate="$1"
+original_hash="$2"
+target=/etc/nginx/snippets/classy-web-locations.conf
+trap 'rm -f -- "$candidate"' EXIT
+sudo test -f "$target"
+current_hash="$(sudo sha256sum "$target" | cut -d ' ' -f 1)"
+if [ "$current_hash" != "$original_hash" ]; then
+  echo "Nginx configuration changed since review; run the command again." >&2
+  exit 1
+fi
+backup="$(sudo mktemp /etc/nginx/snippets/classy-web-locations.backup.XXXXXXXX)"
+sudo cp -p -- "$target" "$backup"
+echo "Nginx backup: $backup"
+if ! sudo install -m 644 -- "$candidate" "$target"; then
+  sudo cp -p -- "$backup" "$target"
+  echo "Nginx installation failed; previous configuration restored." >&2
+  exit 1
+fi
+if ! sudo nginx -t; then
+  sudo cp -p -- "$backup" "$target"
+  echo "Nginx validation failed; previous configuration restored." >&2
+  exit 1
+fi
+if ! sudo systemctl reload nginx; then
+  sudo cp -p -- "$backup" "$target"
+  echo "Nginx reload failed; previous configuration restored on disk." >&2
+  if sudo nginx -t; then sudo systemctl reload nginx || true; fi
+  exit 1
+fi
+echo "Nginx configuration applied."
+REMOTE
+}
+
 rollback_web() {
   local previous_release="${1:?A release path is required}"
 
@@ -146,6 +236,10 @@ case "${1:-}" in
   api)
     run_preflight
     deploy_api
+    ;;
+  nginx)
+    run_preflight
+    deploy_nginx
     ;;
   all)
     run_preflight
