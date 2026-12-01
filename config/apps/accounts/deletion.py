@@ -62,7 +62,7 @@ def _close_connections(user_id, room_ids):
 
 
 @transaction.atomic
-def delete_account(user_id):
+def delete_account(user_id, *, reason='', reason_detail=''):
     from config.apps.accounts.models import Instructor, Student, InstructorLike, StudentLike
     from config.apps.block.models import Block
     from config.apps.cash.models import Account, InstructorMonthlyRank
@@ -168,7 +168,8 @@ def delete_account(user_id):
     user.first_name = user.last_name = user.sex = user.region = user.field = ''
     user.birth_date = None
     user.profile_image = ''
-    user.withdraw_reason = user.withdraw_reason_detail = ''
+    user.withdraw_reason = reason
+    user.withdraw_reason_detail = reason_detail
     user.marketing_opt_in = False
     user.is_active = False
     user.deleted_at = now

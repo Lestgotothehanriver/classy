@@ -841,7 +841,8 @@ textarea {
   font-weight: 500;
   line-height: 1.5;
 }
-.catalog-layout {
+.catalog-layout,
+.studio-layout {
   display: grid;
   grid-template-columns: 172px minmax(0, 1fr);
   gap: 48px;
@@ -859,15 +860,19 @@ textarea {
   flex-direction: column;
   gap: 4px;
 }
-.catalog-aside nav a {
+.catalog-aside nav a,
+.catalog-aside nav button {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  width: 100%;
   padding: 12px 0;
   font-size: 14px;
   color: var(--muted);
+  text-align: left;
 }
-.catalog-aside nav a.active {
+.catalog-aside nav a.active,
+.catalog-aside nav button.active {
   color: var(--primary);
   font-weight: 600;
 }
@@ -2610,7 +2615,8 @@ dialog.teacher-profile-modal {
   .subject-links {
     grid-template-columns: repeat(4, 1fr);
   }
-  .catalog-layout {
+  .catalog-layout,
+  .studio-layout {
     grid-template-columns: 140px minmax(0, 1fr);
     gap: 28px;
   }
@@ -2691,7 +2697,8 @@ dialog.teacher-profile-modal {
   .nearby-login p {
     font-size: 12px;
   }
-  .catalog-layout {
+  .catalog-layout,
+  .studio-layout {
     grid-template-columns: 1fr;
     gap: 20px;
   }
@@ -2710,14 +2717,19 @@ dialog.teacher-profile-modal {
     border-bottom: 1px solid var(--line);
     gap: 24px;
   }
-  .catalog-aside nav a {
+  .catalog-aside nav a,
+  .catalog-aside nav button {
+    width: auto;
+    white-space: nowrap;
     font-size: 14px;
     padding: 0 0 14px;
   }
-  .catalog-aside nav a svg {
+  .catalog-aside nav a svg,
+  .catalog-aside nav button svg {
     display: none;
   }
-  .catalog-aside nav a.active {
+  .catalog-aside nav a.active,
+  .catalog-aside nav button.active {
     border-bottom: 2px solid var(--primary);
     margin-bottom: -1px;
   }
@@ -3470,29 +3482,8 @@ dialog.teacher-profile-modal {
   height: 14px;
   background: #d1d5db;
 }
-.studio-layout {
-  display: grid;
-  grid-template-columns: 180px minmax(0, 1fr);
-  gap: 40px;
-}
 .studio-layout section {
   min-width: 0;
-}
-.studio-layout .catalog-aside nav button {
-  display: block;
-  width: 100%;
-  text-align: left;
-  padding: 14px 12px;
-  background: none;
-  border: 0;
-  border-radius: 6px;
-  cursor: pointer;
-  color: #727883;
-  font: inherit;
-}
-.studio-layout .catalog-aside nav button.active {
-  background: #efeffb;
-  color: #5f65d7;
 }
 .studio-summary {
   display: flex;
@@ -4802,6 +4793,20 @@ progress {
   max-width: none;
   margin: 0;
 }
+.withdrawal-intro { margin-top: 0; }
+.withdrawal-reasons { margin-top: 32px; }
+.withdrawal-page h2 { margin: 0 0 8px; font-size: 20px; }
+.withdrawal-page p { margin: 0; color: #4c5057; line-height: 1.5; font-size: 14px; }
+.withdrawal-reasons fieldset { margin: 16px 0 24px; padding: 0; border: 0; }
+.withdrawal-reasons legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.withdrawal-reasons fieldset label { display: flex; align-items: center; gap: 12px; min-height: 44px; font-size: 16px; cursor: pointer; }
+.withdrawal-reasons input[type="radio"] { width: 22px; height: 22px; margin: 0; accent-color: #5f65d7; }
+.withdrawal-detail { display: grid; gap: 8px; color: #4c5057; font-size: 14px; }
+.withdrawal-detail span span { color: #727883; }
+.withdrawal-detail textarea { box-sizing: border-box; width: 100%; min-height: 130px; }
+.withdrawal-actions { margin-top: 32px; }
+.withdrawal-actions .btn { width: 100%; min-height: 52px; border-radius: 8px; }
+.withdrawal-actions .btn:disabled { background: #c8cbd0; border-color: #c8cbd0; color: #fff; }
 .notification-row {
   display: flex;
   align-items: center;
@@ -6420,10 +6425,6 @@ progress {
   .upload-preview > img {
     max-width: 280px;
   }
-  .studio-layout {
-    grid-template-columns: 150px minmax(0, 1fr);
-    gap: 24px;
-  }
 }
 @media (max-width: 640px) {
   .lecture-detail-mobile-actions {
@@ -6478,22 +6479,6 @@ progress {
   .lecture-video-play {
     width: 56px;
     height: 56px;
-  }
-  .studio-layout {
-    display: block;
-  }
-  .studio-layout .catalog-aside {
-    display: block;
-    margin-bottom: 24px;
-  }
-  .studio-layout .catalog-aside nav {
-    display: flex;
-    overflow: auto;
-  }
-  .studio-layout .catalog-aside nav button {
-    width: auto;
-    white-space: nowrap;
-    padding: 12px;
   }
   .studio-row {
     flex-wrap: wrap;
@@ -6649,7 +6634,7 @@ progress {
   display: flex;
   min-width: 0;
   min-height: 112px;
-  align-items: flex-start;
+  align-items: center;
   gap: 12px;
   padding: 16px;
   border: 1px solid var(--line);
@@ -6665,7 +6650,7 @@ progress {
 }
 .profile-quick-grid button > svg:first-child {
   flex: 0 0 auto;
-  margin-top: 2px;
+  align-self: center;
   color: var(--primary);
 }
 .profile-quick-grid button > span {

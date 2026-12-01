@@ -40,7 +40,7 @@ class AccountDeletionTests(APITestCase):
         DeviceToken.objects.create(user=self.user, token='device-private')
         PhoneVerification.objects.create(phone=self.user.phone, code='123456')
         with self.captureOnCommitCallbacks(execute=True):
-            response = self.client.post('/accounts/withdraw/', {'reason_detail': 'private text'})
+            response = self.client.post('/accounts/withdraw/', {'reason': '기타', 'reason_detail': 'private text'})
         self.assertEqual(response.status_code, 200)
         self.user.refresh_from_db()
         self.assertIsNotNone(self.user.deleted_at)
@@ -48,7 +48,7 @@ class AccountDeletionTests(APITestCase):
         self.assertIsNone(self.user.phone)
         self.assertIsNone(self.user.birth_date)
         self.assertEqual(self.user.first_name + self.user.last_name + self.user.region, '')
-        self.assertEqual(self.user.withdraw_reason_detail, '')
+        self.assertEqual((self.user.withdraw_reason, self.user.withdraw_reason_detail), ('기타', 'private text'))
         self.assertFalse(self.user.marketing_opt_in)
         self.assertFalse(self.user.has_usable_password())
         self.assertFalse(Token.objects.filter(user=self.user).exists())
@@ -83,6 +83,20 @@ class AccountDeletionTests(APITestCase):
         self.assertTrue(other.is_active)
         self.assertEqual(DeletedAccountFile.objects.count(), 2)
 
+    def test_legacy_empty_request_remains_supported(self):
+        response = self.client.post('/accounts/withdraw/', {}, format='json')
+        self.assertEqual(response.status_code, 200)
+        self.user.refresh_from_db()
+        self.assertFalse(self.user.is_active)
+        self.assertEqual((self.user.withdraw_reason, self.user.withdraw_reason_detail), ('', ''))
+
+    def test_app_json_accepts_long_optional_detail(self):
+        detail = '가' * 5001
+        response = self.client.post('/accounts/withdraw/', {'reason': '기타', 'reason_detail': detail}, format='json')
+        self.assertEqual(response.status_code, 200)
+        self.user.refresh_from_db()
+        self.assertEqual((self.user.withdraw_reason, self.user.withdraw_reason_detail), ('기타', detail))
+
     def test_storage_error_is_durable_and_retryable(self):
         path = default_storage.save('retry.png', ContentFile(b'data'))
         job = DeletedAccountFile.objects.create(name=path)
@@ -98,12 +112,13 @@ class AccountDeletionTests(APITestCase):
         with self.captureOnCommitCallbacks(execute=True):
             with self.assertRaises(RuntimeError):
                 with transaction.atomic():
-                    delete_account(self.user.pk)
+                    delete_account(self.user.pk, reason='기타', reason_detail='rollback')
                     raise RuntimeError('rollback')
         self.user.refresh_from_db()
         self.assertTrue(self.user.is_active)
         self.assertIsNone(self.user.deleted_at)
         self.assertTrue(Token.objects.filter(user=self.user).exists())
+        self.assertEqual((self.user.withdraw_reason, self.user.withdraw_reason_detail), ('', ''))
         self.assertTrue(default_storage.exists(path))
         self.assertFalse(DeletedAccountFile.objects.exists())
 

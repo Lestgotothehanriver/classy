@@ -17,14 +17,16 @@ const staticPaths = {
   "saved-teachers": "/my/saved/instructors",
   chat: "/messages",
   profile: "/my",
-  "profile-edit": "/my/profile",
+  "profile-edit": "/my/account",
   notifications: "/notifications",
   upload: "/studio/upload",
   studio: "/studio",
   cash: "/my/cash",
   settlement: "/studio/settlement",
-  verification: "/studio/verification",
+  verification: "/verification",
   account: "/my/account",
+  blocked: "/my/blocked-users",
+  withdrawal: "/my/withdrawal",
   "tutoring-manage": "/tutoring/manage",
   "tutoring-profile": "/tutoring/profile",
   support: "/support",
@@ -106,8 +108,11 @@ export function parseRoute(location = window.location) {
       undefined: "profile",
       profile: "profile-edit",
       lectures: "learning",
+      "expired-lectures": "expired",
       cash: "cash",
       account: "account",
+      "blocked-users": "blocked",
+      withdrawal: "withdrawal",
     };
     return { page: pages[second] || "not-found", params: {}, query };
   }
@@ -119,6 +124,9 @@ export function parseRoute(location = window.location) {
       verification: "verification",
     };
     return { page: pages[second] || "not-found", params: {}, query };
+  }
+  if (head === "verification" && (!second || (second === "submit" && !third))) {
+    return { page: "verification", params: {}, query };
   }
   if (head === "tutoring") {
     const pages = { manage: "tutoring-manage", profile: "tutoring-profile" };

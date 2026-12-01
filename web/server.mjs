@@ -38,7 +38,7 @@ app.get(['/home', '/home/', '/download', '/download/'], (_req, res) =>
 );
 // Deep application routes need the empty React shell, not the prerendered
 // marketing landing document served at `/`.
-app.get(/^\/(?:lectures|instructors|tutoring-posts|messages|notices|my|studio|tutoring|notifications|support)(?:\/.*)?$/, (_req, res) =>
+app.get(/^\/(?:lectures|instructors|tutoring-posts|messages|notices|my|studio|verification|tutoring|notifications|support)(?:\/.*)?$/, (_req, res) =>
   res.sendFile(dist + 'app.html'),
 );
 app.use(express.static(dist, {extensions: ['html']}));

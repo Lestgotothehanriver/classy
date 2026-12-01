@@ -50,7 +50,7 @@ import { api, list, sendSupportMessageViaWebSocket, subscribeWebSocket } from ".
 import { Auth } from "./auth";
 import { Studio } from "./studio";
 import { ClassInformationModal, registrationStatus } from "./contracts";
-import { Services, ReportForm, StudentPostEditorPage, VerificationPage } from "./services";
+import { Services, ReportForm, StudentPostEditorPage, VerificationPage, Withdrawal } from "./services";
 import { RegistrationPage } from "./registration-page";
 import { TutoringProfilePage } from "./tutoring-profile-page";
 import "./redesign.css";
@@ -115,7 +115,7 @@ const authPageModes = {
 /** Resolve a historical numeric hash target without ever placing its PK in a new URL. */
 async function resolveLegacyPath(target) {
   const [page, id, segment, nestedId] = String(target || "").split("/");
-  if (!id || isPublicId(id)) return pathFor(target);
+  if (!id || isPublicId(id) || (page === "tutoring-post" && id === "new")) return pathFor(target);
   try {
     if (page === "lecture") {
       const detail = await api(`/lectures/${id}/`);
@@ -549,7 +549,7 @@ function App() {
       </Ctx.Provider>
     );
   }
-  if (page === "verification") {
+  if (page === "verification" || page === "withdrawal") {
     return (
       <Ctx.Provider value={context}>
         <Shell
@@ -565,7 +565,7 @@ function App() {
             </div>
           ) : (
             <Gate>
-              <VerificationPage />
+              {page === "verification" ? <VerificationPage /> : <Withdrawal onLogout={logoutLocal} />}
             </Gate>
           )}
         </Shell>
@@ -586,7 +586,7 @@ function App() {
           <Gate>
             <Profile onLogout={logout} />
           </Gate>
-        ) : displayPage === "profile-edit" ? (
+        ) : ["profile-edit", "account"].includes(displayPage) ? (
           <Gate>
             <ProfileEdit />
           </Gate>
@@ -648,14 +648,13 @@ function App() {
           >
             <Btn className="primary" onClick={() => go("home")}>홈으로</Btn>
           </Empty>
-        ) : ["upload", "studio"].includes(displayPage) ? (
+        ) : ["upload", "studio", "settlement"].includes(displayPage) ? (
           <Gate>
-            <Studio key={displayPage} upload={displayPage === "upload"} />
+            <Studio key={displayPage} upload={displayPage === "upload"} settlement={displayPage === "settlement"} />
           </Gate>
         ) : [
             "cash",
-            "settlement",
-            "account",
+            "blocked",
             "tutoring-manage",
             "support",
           ].includes(displayPage) ? (

@@ -10,18 +10,21 @@ import {
   money,
   date,
   Modal,
+  ConfirmDialog,
   CustomModal,
   Subjects,
   AcademicFields,
   BANKS,
   FilePicker,
-  MobileBackAction,
 } from "./shared";
 import { Avatar, PageHeading, pageNames } from "./design";
 import { ClassHistory } from "./contracts";
 import { StudentPostFormFields, toStudentPostPayload } from "./student-post-form";
+import { FullScreenFormPage } from "./full-screen-form-page";
 
-const VERIFICATION_SUBMIT_PATH = "/studio/verification/submit";
+const VERIFICATION_PATH = "/verification";
+const VERIFICATION_SUBMIT_PATH = "/verification/submit";
+const LEGACY_VERIFICATION_PATH = "/studio/verification";
 
 export function ActionForm({
   title,
@@ -97,8 +100,10 @@ export function Services({ page, onLogout }) {
           <Cash />
         ) : page === "settlement" ? (
           <Settlement />
-        ) : page === "account" ? (
-          <Account onLogout={onLogout} />
+        ) : page === "blocked" ? (
+          <BlockedUsers />
+        ) : page === "withdrawal" ? (
+          <Withdrawal onLogout={onLogout} />
         ) : page === "tutoring-manage" ? (
           <Tutoring />
         ) : (
@@ -212,7 +217,7 @@ function Cash() {
     </>
   );
 }
-function Settlement() {
+export function Settlement() {
   const resource = useLoad("/mypage/instructor/settlement-info/"),
     d = resource.data || {};
   const isSettlementUnavailable = Number(d.settleable_revenue ?? 0) <= 0;
@@ -294,7 +299,7 @@ export function VerificationPage() {
   const resource = useLoad(user?.role === "instructor" ? "/pending/" : null),
     d = resource.data || {};
   const [view, setView] = useState(() =>
-    location.pathname === VERIFICATION_SUBMIT_PATH ? "submit" : "manage",
+    [VERIFICATION_SUBMIT_PATH, `${LEGACY_VERIFICATION_PATH}/submit`].includes(location.pathname) ? "submit" : "manage",
   );
   const statusCode = d.status || "NOT_SUBMITTED";
   const canEditAcademicInfo = statusCode !== "PENDING";
@@ -316,11 +321,15 @@ export function VerificationPage() {
   };
 
   useEffect(() => {
+    if (location.pathname === LEGACY_VERIFICATION_PATH || location.pathname === `${LEGACY_VERIFICATION_PATH}/submit`) {
+      const path = location.pathname.endsWith("/submit") ? VERIFICATION_SUBMIT_PATH : VERIFICATION_PATH;
+      history.replaceState(history.state, "", path + location.search + location.hash);
+    }
     if (
       location.pathname === VERIFICATION_SUBMIT_PATH &&
       !history.state?.verificationSubmit
     ) {
-      history.replaceState({ verificationManage: true }, "", "/studio/verification");
+      history.replaceState({ verificationManage: true }, "", VERIFICATION_PATH);
       history.pushState({ verificationSubmit: true }, "", VERIFICATION_SUBMIT_PATH);
     }
 
@@ -350,7 +359,7 @@ export function VerificationPage() {
       history.back();
       return;
     }
-    history.replaceState(null, "", "/studio/verification");
+    history.replaceState(null, "", VERIFICATION_PATH);
     setView("manage");
   }
 
@@ -508,144 +517,105 @@ export function VerificationPage() {
 
 function VerificationPageFrame({ title, onBack, backLabel = "마이페이지로", children }) {
   return (
-    <main className="student-post-editor-page verification-page">
-      <div className="student-post-editor-content">
-        <PageHeading title={title}>
-          <MobileBackAction type="button" onClick={onBack}>
-            {backLabel}
-          </MobileBackAction>
-        </PageHeading>
-        <div className="verification-content">{children}</div>
-      </div>
-    </main>
+    <FullScreenFormPage title={title} onBack={onBack} backLabel={backLabel} className="verification-page">
+      <div className="verification-content">{children}</div>
+    </FullScreenFormPage>
   );
 }
-function Account({ onLogout }) {
-  const { user, refreshUser, setRole, notify } = useContext(Ctx),
-    [phone, setPhone] = useState(""),
-    [sent, setSent] = useState(false);
-  const roles = useLoad("/accounts/profile-check/"),
-    blocks = useLoad("/blocks/");
-  const missing = user.role === "instructor" ? "student" : "instructor";
+/** Renders the authenticated user's blocked-user list and unblock actions. */
+function BlockedUsers() {
+  const { notify } = useContext(Ctx);
+  const blocks = useLoad("/blocks/");
+
   return (
-    <>
-      <ActionForm
-        title="프로필 사진"
-        path="/accounts/me/image/"
-        method="PATCH"
-        multipart
-        onDone={refreshUser}
-      >
-        <label>
-          사진 선택
-          <input type="file" name="profile_image" accept="image/*" required />
-        </label>
-      </ActionForm>
-      <ActionForm
-        title="휴대전화 변경"
-        path="/accounts/me/phone/request/"
-        onDone={() => setSent(true)}
-        submit="인증번호 받기"
-      >
-        <label>
-          새 휴대전화 번호
-          <input
-            name="phone"
-            type="tel"
-            required
-            value={phone}
-            onChange={(e) => {
-              setPhone(e.target.value.replace(/\D/g, ""));
-              setSent(false);
-            }}
-          />
-        </label>
-      </ActionForm>
-      {sent && (
-        <ActionForm
-          path="/accounts/me/phone/verify/"
-          transform={(f) => ({ phone, code: f.get("code") })}
-          onDone={async () => {
-            setSent(false);
-            await refreshUser();
-          }}
-          submit="전화번호 변경 확정"
-        >
-          <label>
-            인증번호
-            <input name="code" required inputMode="numeric" maxLength={6} placeholder="인증번호를 입력해주세요.(6자리)" />
-          </label>
-        </ActionForm>
-      )}
-      <State resource={roles}>
-        {!(roles.data?.available_roles || []).some(
-          (x) => x.role === missing,
-        ) && (
-          <ActionForm
-            title={
-              missing === "student" ? "학생 프로필 추가" : "선생님 프로필 추가"
-            }
-            path={"/accounts/role-add/?role=" + missing}
-            onDone={async (d) => {
-              sessionStorage.setItem(
-                "classy_roles",
-                JSON.stringify(d.available_roles),
-              );
-              await refreshUser();
-              setRole(missing);
-            }}
-          >
-            {missing === "instructor" && (
-              <>
-                <AcademicFields />
-                <label>
-                  소개
-                  <textarea name="instruction" />
-                </label>
-              </>
-            )}
-          </ActionForm>
+    <section className="service-section">
+      <h2>차단 상대방 관리</h2>
+      <State resource={blocks}>
+        {list(blocks.data).map((block) => (
+          <div className="history-row" key={block.id}>
+            <b>{block.blocked_user_info?.name}</b>
+            <Btn
+              onClick={async () => {
+                try {
+                  await api(`/blocks/${block.id}/`, { method: "DELETE" });
+                  blocks.reload();
+                } catch (error) {
+                  notify(error.message);
+                }
+              }}
+            >
+              차단 해제
+            </Btn>
+          </div>
+        ))}
+        {!list(blocks.data).length && (
+          <p className="muted">차단한 사용자가 없습니다.</p>
         )}
       </State>
-      <section className="service-section">
-        <h2>차단 관리</h2>
-        <State resource={blocks}>
-          {list(blocks.data).map((x) => (
-            <div className="history-row" key={x.id}>
-              <b>{x.blocked_user_info?.name}</b>
-              <Btn
-                onClick={async () => {
-                  try {
-                    await api(`/blocks/${x.id}/`, { method: "DELETE" });
-                    blocks.reload();
-                  } catch (e) {
-                    notify(e.message);
-                  }
-                }}
-              >
-                차단 해제
-              </Btn>
-            </div>
-          ))}
-          {!list(blocks.data).length && (
-            <p className="muted">차단한 사용자가 없습니다.</p>
-          )}
-        </State>
+    </section>
+  );
+}
+
+/** Collects confirmation before permanently withdrawing the current account. */
+export function Withdrawal({ onLogout }) {
+  const { go, notify } = useContext(Ctx);
+  const [reason, setReason] = useState("");
+  const [detail, setDetail] = useState("");
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const reasons = ["더 이상 과외를 구하지 않아요", "원하는 과외 과목이 없어요", "사용법을 모르겠어요", "기타"];
+
+  async function withdraw() {
+    if (busy || !reason) return;
+    setBusy(true);
+    try {
+      await api("/accounts/withdraw/", {
+        method: "POST",
+        body: { reason, reason_detail: detail.trim() },
+      });
+      onLogout();
+      go("/");
+    } catch (error) {
+      setConfirming(false);
+      notify(error.message || "탈퇴 처리 중 오류가 발생했습니다. 다시 시도해 주세요.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <FullScreenFormPage
+      title="회원 탈퇴"
+      onBack={() => go("profile")}
+      backLabel="마이페이지로"
+      className="withdrawal-page"
+      overlay={confirming && <ConfirmDialog title="정말 탈퇴하시겠어요?" description="탈퇴 후에는 계정 정보를 복구할 수 없습니다." confirmLabel="탈퇴하기" busy={busy} onCancel={() => setConfirming(false)} onConfirm={withdraw} />}
+    >
+      <section className="withdrawal-intro">
+        <h2>정말 탈퇴하시겠어요?</h2>
+        <p>계정을 삭제하면 모든 데이터가 사라지고 복구할 수 없습니다. 잠시 이용을 중단하시는 경우 로그아웃 후 다시 이용하실 수 있습니다.</p>
       </section>
-      <ActionForm
-        title="회원 탈퇴"
-        path="/accounts/withdraw/"
-        method="POST"
-        confirm="회원 탈퇴 시 계정이 삭제됩니다. 캐시와 정산 내역을 확인했으며 탈퇴하시겠습니까?"
-        submit="회원 탈퇴"
-        onDone={onLogout}
-      >
-        <label className="check-label">
-          <input type="checkbox" required />
-          계정 삭제에 동의합니다.
+      <section className="withdrawal-reasons">
+        <h2>불편하신 점이 있으셨나요?</h2>
+        <p>불편하신 점이 있으셨다면 개선에 반영하겠습니다.<br />떠나시기 전에 이유를 들려주실 수 있을까요?</p>
+        <fieldset>
+          <legend className="sr-only">탈퇴 사유</legend>
+          {reasons.map((item) => (
+            <label key={item}>
+              <input type="radio" name="withdrawal-reason" value={item} checked={reason === item} onChange={() => setReason(item)} />
+              {item}
+            </label>
+          ))}
+        </fieldset>
+        <label className="form withdrawal-detail">
+          <span>탈퇴 사유 입력 <span>(선택 사항)</span></span>
+          <textarea rows={5} maxLength={5000} value={detail} onChange={(event) => setDetail(event.target.value)} placeholder="서비스를 이용하시면서 불편했던 점을 들려주시면 서비스 개선에 적극적으로 반영하겠습니다." />
         </label>
-      </ActionForm>
-    </>
+      </section>
+      <div className="withdrawal-actions">
+        <Btn className="primary" disabled={!reason || busy} onClick={() => setConfirming(true)}>회원탈퇴하기</Btn>
+      </div>
+    </FullScreenFormPage>
   );
 }
 const SUPPORT_TYPES = [
@@ -1076,16 +1046,9 @@ export function StudentPostEditorPage({ postId, returnTo = "" }) {
   );
 
   return (
-    <main className="student-post-editor-page">
-      <div className="student-post-editor-content">
-        <PageHeading title={isNew ? "모집 공고 작성" : "모집 공고 수정"}>
-          <MobileBackAction onClick={() => go(returnDestination)}>
-            {returnLabel}
-          </MobileBackAction>
-        </PageHeading>
-        {isNew ? content : <State resource={posts}>{content}</State>}
-      </div>
-    </main>
+    <FullScreenFormPage title={isNew ? "모집 공고 작성" : "모집 공고 수정"} onBack={() => go(returnDestination)} backLabel={returnLabel}>
+      {isNew ? content : <State resource={posts}>{content}</State>}
+    </FullScreenFormPage>
   );
 }
 

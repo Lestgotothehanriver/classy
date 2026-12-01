@@ -1,8 +1,9 @@
 import React, { useContext, useEffect, useRef, useState } from "react";
-import { Check, Search } from "lucide-react";
+import { Check, ChevronRight, Search } from "lucide-react";
 import { api, list } from "./api";
 import { Ctx, Btn, State, Empty, useLoad, money, Modal } from "./shared";
 import { PageHeading } from "./design";
+import { Settlement } from "./services";
 
 export function uploadLecture(body, onProgress) {
   const video = body.get("video");
@@ -204,9 +205,9 @@ export function SubjectPicker({
     </Modal>
   );
 }
-export function Studio({ upload = false }) {
-  const { user, subjects, notify, go } = useContext(Ctx),
-    [tab, setTab] = useState(upload ? "upload" : "content");
+export function Studio({ upload = false, settlement = false }) {
+  const { user, subjects, notify } = useContext(Ctx),
+    [tab, setTab] = useState(settlement ? "settlement" : upload ? "upload" : "content");
   const content = useLoad(
     user.role === "instructor" ? "/mypage/instructor/uploaded-lectures/" : null,
   );
@@ -240,6 +241,7 @@ export function Studio({ upload = false }) {
       </PageHeading>
       <div className="studio-layout">
         <aside className="catalog-aside">
+          <h2>강의 관리</h2>
           <nav aria-label="스튜디오 메뉴">
             <button
               className={tab === "content" ? "active" : ""}
@@ -250,6 +252,7 @@ export function Studio({ upload = false }) {
               }}
             >
               콘텐츠
+              <ChevronRight size={15} aria-hidden="true" />
             </button>
             <button
               className={tab === "upload" ? "active" : ""}
@@ -257,9 +260,16 @@ export function Studio({ upload = false }) {
               onClick={() => setTab("upload")}
             >
               업로드
+              <ChevronRight size={15} aria-hidden="true" />
             </button>
-            <button onClick={() => go("settlement")}>수익 및 정산</button>
-            <button onClick={() => go("verification")}>인증 서류 관리</button>
+            <button
+              className={tab === "settlement" ? "active" : ""}
+              disabled={uploadBusy}
+              onClick={() => setTab("settlement")}
+            >
+              수익 및 정산
+              <ChevronRight size={15} aria-hidden="true" />
+            </button>
           </nav>
         </aside>
         <section>
@@ -271,6 +281,8 @@ export function Studio({ upload = false }) {
                 setTab("content");
               }}
             />
+          ) : tab === "settlement" ? (
+            <Settlement />
           ) : (
             <State resource={content}>
               <div className="studio-summary">

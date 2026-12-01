@@ -9,13 +9,19 @@ import {
   ThumbsUp,
   Bell,
   BookOpen,
+  Coins,
+  Video,
   MapPin,
   UserRound,
+  UserRoundMinus,
   Play,
   SlidersHorizontal,
   RefreshCw,
   ShieldCheck,
+  Ban,
+  Headphones,
   LogOut,
+  Megaphone,
   Plus,
   Check,
   X,
@@ -69,7 +75,9 @@ export const pageNames = {
   cash: "캐시 관리",
   settlement: "수익 및 정산",
   verification: "인증 서류 관리",
-  account: "계정 관리",
+  account: "내 정보 수정",
+  blocked: "차단 상대방 관리",
+  withdrawal: "회원 탈퇴",
   "tutoring-manage": "과외 관리",
   "tutoring-post": "모집 공고 작성",
   "tutoring-post-detail": "과외 공고",
@@ -79,6 +87,19 @@ export const pageNames = {
   notices: "공지사항",
   "teacher-profile": "선생님 프로필",
   lecture: "강의 상세",
+};
+
+const profileQuickMenus = {
+  instructor: [
+    ["tutoring-manage", "과외 관리", "과외와 성사 내역을 확인해요.", BookOpen],
+    ["studio", "강의 스튜디오", "등록한 강의와 수익을 관리해요.", Video],
+    ["verification", "인증 서류 관리", "학력 인증 서류를 제출하고 관리해요.", ShieldCheck],
+  ],
+  student: [
+    ["tutoring-manage", "과외 관리", "과외와 성사 내역을 확인해요.", BookOpen],
+    ["learning", "강의 관리", "대여한 강의를 이어서 학습해요.", Video],
+    ["cash", "캐시 관리", "캐시 잔액과 사용 내역을 확인해요.", Coins],
+  ],
 };
 
 const subjectCategories = [
@@ -507,11 +528,7 @@ export function HomePage() {
     user ? `/main/${teacher ? "instructor" : "student"}/` : null,
   );
   const rented = useLoad(
-    user
-      ? teacher
-        ? "/mypage/instructor/uploaded-lectures/"
-        : "/mypage/student/rented-lectures/"
-      : null,
+    user && !teacher ? "/mypage/student/rented-lectures/" : null,
   );
   const items = teacher
     ? list(nearby.data?.recommended_posts)
@@ -634,7 +651,7 @@ export function HomePage() {
               </p>
             </section>
           )}
-          <section className="home-section">
+          {!teacher && <section className="home-section">
             <div className="section-title">
               <h2>과목별로 찾아보기</h2>
               <button className="text-button" onClick={() => go("lectures")}>
@@ -663,7 +680,7 @@ export function HomePage() {
                 </button>
               ))}
             </div>
-          </section>
+          </section>}
           <section className="home-section nearby-section">
             <div className="section-title">
               <h2>{teacher ? "내 지역 학생 공고" : "내 지역 과외 선생님"}</h2>
@@ -791,24 +808,20 @@ export function HomePage() {
                 </button>
               </>
             )}
-            <div className="account-shortcuts">
-              {[
-                ["learning", "내 강의실", BookOpen],
-                ["saved", "찜한 강의", Heart],
-                ["chat", "채팅", MessageCircle],
-              ].map(([id, name, Icon]) => (
+            {user && <div className="account-shortcuts">
+              {profileQuickMenus[teacher ? "instructor" : "student"].map(([id, name, , Icon]) => (
                 <button key={id} onClick={() => go(id)}>
                   <Icon size={18} />
                   <span>{name}</span>
                   <ChevronRight size={16} />
                 </button>
               ))}
-            </div>
+            </div>}
           </section>
-          {user && (
+          {user && !teacher && (
             <section className="aside-section">
               <div className="section-title">
-                <h2>{teacher ? "등록한 강의" : "수강 중인 강의"}</h2>
+                <h2>수강 중인 강의</h2>
                 <button
                   className="text-button"
                   onClick={() => go("learning")}
@@ -839,9 +852,7 @@ export function HomePage() {
                     ))
                 ) : (
                   <p className="muted">
-                    {teacher
-                      ? "등록한 강의가 없습니다."
-                      : "대여 중인 강의가 없습니다."}
+                    대여 중인 강의가 없습니다.
                   </p>
                 )}
               </State>
@@ -1762,24 +1773,13 @@ export function Card({ item, kind, onClick }) {
 export function Profile({ onLogout }) {
   const { user, go } = useContext(Ctx);
   const isInstructor = user.role === "instructor";
-  const quickMenus = isInstructor
-    ? [
-        ["tutoring-manage", "수업 관리", "진행 중인 과외와 성사 내역을 확인해요.", UserRound],
-        ["studio", "강의 관리·정산", "등록한 강의와 수익을 관리해요.", BookOpen],
-        ["tutoring-profile", "과외 프로필", "학생에게 보여 줄 과외 정보를 수정해요.", Play],
-      ]
-    : [
-        ["tutoring-manage", "수업 관리", "진행 중인 과외와 성사 내역을 확인해요.", UserRound],
-        ["tutoring-manage", "수업 공고", "내 수업 공고를 확인하고 관리해요.", MessageCircle],
-        ["learning", "내 강의", "대여한 강의를 이어서 학습해요.", Play],
-        ["cash", "캐시 관리", "캐시 잔액과 사용 내역을 확인해요.", BookOpen],
-      ];
+  const quickMenus = profileQuickMenus[isInstructor ? "instructor" : "student"];
   const allMenus = [
     ["notifications", "알림", Bell],
-    ["saved", "찜한 강의", Heart],
-    ["notices", "공지사항", Bell],
-    ["support", "고객센터", MessageCircle],
-    ["account", "계정 관리", UserRound],
+    ["notices", "공지사항", Megaphone],
+    ["support", "고객센터", Headphones],
+    ["blocked", "차단 상대방 관리", Ban],
+    ["withdrawal", "회원 탈퇴", UserRoundMinus],
   ];
   return (
     <>
@@ -1795,22 +1795,23 @@ export function Profile({ onLogout }) {
               </span>
             </div>
           </div>
-          <button className="profile-edit-link" onClick={() => go("profile-edit")}>
+          <button className="profile-edit-link" onClick={() => go("account")}>
             내 정보 수정
             <ChevronRight size={17} />
           </button>
-          <div className="balance">
-            <span>보유 캐시</span>
-            <strong>
-              {money(user.cash)} <small>캐시</small>
-            </strong>
-          </div>
+          {!isInstructor && (
+            <div className="balance">
+              <span>보유 캐시</span>
+              <strong>
+                {money(user.cash)} <small>캐시</small>
+              </strong>
+            </div>
+          )}
         </section>
 
         <section className="profile-hub-section" aria-labelledby="profile-quick-menu">
           <div className="profile-section-title">
             <h2 id="profile-quick-menu">빠른 메뉴</h2>
-            <span>자주 찾는 기능을 바로 열어 보세요.</span>
           </div>
           <div className="profile-quick-grid">
             {quickMenus.map(([id, label, description, Icon]) => (
@@ -1877,7 +1878,6 @@ export function ProfileEdit() {
         body: {
           user_name: values.user_name,
           region: values.region,
-          field: values.field,
         },
       });
       await refreshUser();
@@ -1954,7 +1954,7 @@ export function ProfileEdit() {
 
   return (
     <>
-      <PageHeading title="내 정보 수정" />
+      <PageHeading title="내 정보" />
       <main className="profile-edit-page">
         <button className="profile-edit-back" onClick={() => go("profile")}>
           <ChevronRight size={18} aria-hidden="true" />
@@ -1977,7 +1977,7 @@ export function ProfileEdit() {
 
         <section className="profile-edit-section">
           <h2>기본 정보</h2>
-          <p className="muted">이름과 이메일은 고객센터를 통해서만 변경할 수 있어요.</p>
+          <p className="muted">이름은 고객센터를 통해서만 변경할 수 있어요.</p>
           <form onSubmit={saveProfile} className="form">
             <label>
               닉네임
@@ -1987,15 +1987,7 @@ export function ProfileEdit() {
               이름
               <input value={displayName} readOnly aria-readonly="true" />
             </label>
-            <label>
-              이메일
-              <input value={user.email || "등록된 이메일 없음"} readOnly aria-readonly="true" />
-            </label>
             <RegionFields label="지역" value={user.region || ""} />
-            <label>
-              관심 분야
-              <input name="field" defaultValue={user.field || ""} placeholder="관심 분야를 입력해 주세요" />
-            </label>
             {profileError && <p className="error" role="alert">{profileError}</p>}
             <Btn className="primary" disabled={busy}>
               {busy ? "저장 중…" : "변경사항 저장"}

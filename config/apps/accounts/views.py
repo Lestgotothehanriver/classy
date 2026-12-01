@@ -453,7 +453,11 @@ class WithdrawAPIView(APIView):
 
     def post(self, request):
         from .deletion import delete_account
-        delete_account(request.user.pk)
+        reason = request.data.get('reason', '')
+        detail = request.data.get('reason_detail', '')
+        if not isinstance(reason, str) or not isinstance(detail, str) or len(reason) > 255:
+            return Response({"error": "탈퇴 사유를 확인해주세요."}, status=400)
+        delete_account(request.user.pk, reason=reason.strip(), reason_detail=detail.strip())
         return Response({"message": "Account deleted successfully"}, status=200)
 
 

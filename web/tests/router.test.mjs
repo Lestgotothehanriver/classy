@@ -26,7 +26,18 @@ test("new browser paths parse into existing screen contracts", () => {
   assert.deepEqual(route(`/messages/${publicId}`).params, { roomPublicId: publicId });
   assert.deepEqual(route("/my/saved/lectures").page, "saved");
   assert.deepEqual(route("/my/saved/instructors").page, "saved-teachers");
+  assert.equal(pathFor("blocked"), "/my/blocked-users");
+  assert.equal(pathFor("withdrawal"), "/my/withdrawal");
+  assert.equal(route("/my/blocked-users").page, "blocked");
+  assert.equal(route("/my/withdrawal").page, "withdrawal");
+  assert.equal(pathFor("verification"), "/verification");
+  assert.equal(route("/verification").page, "verification");
+  assert.equal(route("/verification/submit").page, "verification");
+  assert.equal(route("/studio/verification").page, "verification");
+  assert.equal(route("/studio/verification/submit").page, "verification");
   assert.deepEqual(route("/my/expired/lectures").page, "expired");
+  assert.equal(pathFor("expired"), "/my/expired-lectures");
+  assert.equal(route(pathFor("expired")).page, "expired");
 });
 
 test("only UUIDv4-compatible opaque identifiers pass browser validation", () => {
