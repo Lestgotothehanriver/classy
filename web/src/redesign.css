@@ -4946,6 +4946,8 @@ progress {
   margin-top: 24px;
 }
 .confirm-dialog-actions .btn {
+  justify-content: center;
+  text-align: center;
   min-height: 48px;
   border-radius: 4px;
 }
@@ -6763,11 +6765,29 @@ progress {
 .chat-more-button:hover,
 .chat-more-button:focus-visible { background: var(--gray); color: var(--text); }
 .chat-more-actions { display: grid; gap: 8px; }
-.chat-more-actions .btn,
-.chat-more-actions > button {
+.chat-more-actions > .btn {
   justify-content: flex-start;
+  justify-self: stretch;
   width: 100%;
+  height: auto;
   min-height: 48px;
+  padding: 11px 18px;
+  border: 1px solid #dfe0e2;
+  border-radius: 6px;
+  background: #fff;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 500;
+}
+.chat-more-actions > .btn > svg {
+  width: 17px;
+  height: 17px;
+  color: currentColor;
+}
+.chat-more-actions > .btn:hover:not(:disabled) {
+  background: var(--gray);
+  border-color: #c8cbd0;
+  color: var(--text);
 }
 @media (max-width: 640px) {
   .profile-hub {

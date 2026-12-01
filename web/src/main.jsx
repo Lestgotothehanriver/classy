@@ -1923,6 +1923,7 @@ function BlockUserButton({
   onBlocked,
   label = "차단하기",
   className = "",
+  compact = true,
 }) {
   const { user, notify } = useContext(Ctx);
   const [busy, setBusy] = useState(false);
@@ -1958,7 +1959,7 @@ function BlockUserButton({
   return (
     <>
       <Btn
-        className={`compact-action-button block-teacher-button ${className}`.trim()}
+        className={`${compact ? "compact-action-button " : ""}block-teacher-button ${className}`.trim()}
         disabled={busy}
         onClick={() => setIsConfirmOpen(true)}
       >
@@ -4012,6 +4013,7 @@ function Chat({ initialRoomId, onRoomClosed }) {
               targetLabel={user.role === "instructor" ? "학생" : "선생님"}
               label="차단"
               className="chat-action-danger"
+              compact={false}
               onBlocked={() => {
                 closeRoom();
                 rooms.reload();
