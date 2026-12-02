@@ -13,9 +13,35 @@ from .permissions import IsSuperAdmin
 class AdminNotificationSerializer(serializers.ModelSerializer):
     """관리자 본인에게 표시할 알림입니다."""
 
+    destination = serializers.SerializerMethodField()
+
+    def get_destination(self, notification):
+        """열기 요청에서만 업무 유형에 맞는 관리자 웹 경로를 확인합니다."""
+        if not self.context.get("resolve_destination"):
+            return None
+        if notification.kind == "report":
+            from config.apps.report.models import Report
+            user_id = Report.objects.filter(pk=notification.target_id).values_list("reported_user_id", flat=True).first()
+            return f"/reports/{user_id}" if user_id else None
+        from django.apps import apps
+        targets = {
+            "tutoring": ("tutoring", "TutoringRegistration", "/tutoring-registrations/"),
+            "settlement": ("cash", "SettlementRecord", "/settlements/"),
+            "verification": ("pending", "PendingInstructor", "/instructor-verifications/"),
+            "inquiry": ("support", "SupportTicket", "/inquiries/"),
+            "support_chat": ("support", "SupportConversation", "/support-conversations/"),
+        }
+        target = targets.get(notification.kind)
+        if not target:
+            return None
+        app, model, prefix = target
+        if not apps.get_model(app, model).objects.filter(pk=notification.target_id).exists():
+            return None
+        return f"{prefix}{notification.target_id}"
+
     class Meta:
         model = AdminNotification
-        fields = ["id", "kind", "title", "body", "target_id", "is_read", "created_at"]
+        fields = ["id", "kind", "title", "body", "target_id", "is_read", "created_at", "destination"]
         read_only_fields = fields
 
 
@@ -48,7 +74,7 @@ class AdminNotificationReadView(APIView):
         if not notification.is_read:
             notification.is_read = True
             notification.save(update_fields=["is_read"])
-        return Response(AdminNotificationSerializer(notification).data)
+        return Response(AdminNotificationSerializer(notification, context={"resolve_destination": True}).data)
 
 
 class DeviceTokenSerializer(serializers.Serializer):

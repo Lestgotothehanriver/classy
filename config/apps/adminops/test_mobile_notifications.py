@@ -44,6 +44,20 @@ class AdminMobileNotificationTests(APITestCase):
         self.assertTrue(self.notification.is_read)
         self.assertEqual(self.client.post(url).status_code, 200)
 
+    def test_report_destination_uses_reported_user_and_missing_target_is_safe(self):
+        from config.apps.report.models import Report
+
+        report = Report.objects.create(reporter=self.admin, reported_user=self.member)
+        self.notification.target_id = report.pk
+        self.notification.save(update_fields=["target_id"])
+        self.client.force_authenticate(user=self.admin)
+        url = f"{self.list_url}{self.notification.pk}/read/"
+        response = self.client.post(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["destination"], f"/reports/{self.member.pk}")
+        report.delete()
+        self.assertIsNone(self.client.post(url).data["destination"])
+
     def test_token_registration_transfer_and_scoped_delete(self):
         self.client.force_authenticate(user=self.admin)
         self.assertEqual(self.client.post(self.device_url, {"token": "abc", "platform": "android"}, format="json").status_code, 204)
