@@ -1,6 +1,7 @@
 from django.urls import path
 
 from .mobile_notifications import AdminDeviceTokenView, AdminNotificationListView, AdminNotificationReadView
+from .web_handoff import AdminWebHandoffExchangeView, AdminWebHandoffIssueView
 
 from .views import (
     AdminLoginAPIView,
@@ -67,6 +68,8 @@ from .views import (
 app_name = "adminops"
 
 urlpatterns = [
+    path("auth/web-handoff/", AdminWebHandoffIssueView.as_view(), name="admin-web-handoff-issue"),
+    path("auth/web-handoff/exchange/", AdminWebHandoffExchangeView.as_view(), name="admin-web-handoff-exchange"),
     path("mobile/notifications/", AdminNotificationListView.as_view(), name="mobile-notification-list"),
     path("mobile/notifications/<int:pk>/read/", AdminNotificationReadView.as_view(), name="mobile-notification-read"),
     path("mobile/device-token/", AdminDeviceTokenView.as_view(), name="mobile-device-token"),

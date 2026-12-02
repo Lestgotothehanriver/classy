@@ -2,6 +2,17 @@ from django.conf import settings
 from django.db import models
 
 
+class AdminWebHandoff(models.Model):
+    """관리자 앱에서 웹 세션으로 교환할 일회용 코드의 해시입니다."""
+
+    admin = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="admin_web_handoffs")
+    code_hash = models.CharField(max_length=64, unique=True)
+    token_hash = models.CharField(max_length=64)
+    expires_at = models.DateTimeField(db_index=True)
+    consumed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
 class AdminDeviceToken(models.Model):
     """관리자 앱에만 알림을 보내기 위한 단말 토큰입니다."""
 
