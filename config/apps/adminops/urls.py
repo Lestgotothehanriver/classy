@@ -1,5 +1,7 @@
 from django.urls import path
 
+from .mobile_notifications import AdminDeviceTokenView, AdminNotificationListView, AdminNotificationReadView
+
 from .views import (
     AdminLoginAPIView,
     AdminMeAPIView,
@@ -65,6 +67,9 @@ from .views import (
 app_name = "adminops"
 
 urlpatterns = [
+    path("mobile/notifications/", AdminNotificationListView.as_view(), name="mobile-notification-list"),
+    path("mobile/notifications/<int:pk>/read/", AdminNotificationReadView.as_view(), name="mobile-notification-read"),
+    path("mobile/device-token/", AdminDeviceTokenView.as_view(), name="mobile-device-token"),
     path("auth/login/", AdminLoginAPIView.as_view(), name="admin-login"),
     path("auth/me/", AdminMeAPIView.as_view(), name="admin-me"),
     path("promotions/", PromotionCampaignListCreateView.as_view(), name="promotion-list-create"),

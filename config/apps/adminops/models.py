@@ -2,6 +2,43 @@ from django.conf import settings
 from django.db import models
 
 
+class AdminDeviceToken(models.Model):
+    """관리자 앱에만 알림을 보내기 위한 단말 토큰입니다."""
+
+    admin = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="admin_device_tokens")
+    token = models.CharField(max_length=500, unique=True)
+    platform = models.CharField(max_length=10, choices=[("android", "Android"), ("ios", "iOS")])
+    updated_at = models.DateTimeField(auto_now=True)
+
+
+class AdminNotification(models.Model):
+    """관리자별 업무 알림 및 읽음 상태입니다."""
+
+    class Kind(models.TextChoices):
+        REPORT = "report", "신고"
+        TUTORING = "tutoring", "과외 수수료"
+        SETTLEMENT = "settlement", "정산"
+        VERIFICATION = "verification", "학력 인증"
+        INQUIRY = "inquiry", "문의"
+        SUPPORT_CHAT = "support_chat", "고객지원 채팅"
+
+    admin = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="admin_notifications")
+    kind = models.CharField(max_length=20, choices=Kind.choices)
+    title = models.CharField(max_length=200)
+    body = models.TextField(blank=True)
+    event_key = models.CharField(max_length=160)
+    target_id = models.PositiveBigIntegerField()
+    is_read = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        constraints = [
+            models.UniqueConstraint(fields=["admin", "event_key"], name="admin_notification_unique_event"),
+        ]
+        indexes = [models.Index(fields=["admin", "-created_at", "-id"], name="admin_notification_list_idx")]
+
+
 class AdminActionLog(models.Model):
     """관리자 운영 액션에 대한 append-only 감사 로그입니다.
 
