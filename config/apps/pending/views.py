@@ -67,6 +67,12 @@ class PendingCreateAPIView(APIView):
         )
         for f in files:
             File.objects.create(pending_instructor=pending, pending_file=f)
+        from config.apps.adminops.notification_service import notify_admins
+        notify_admins(
+            kind="verification", event_key=f"verification:{pending.pk}",
+            target_id=pending.pk, title="새 학력 인증 신청이 접수되었습니다",
+            body="확인이 필요한 학력 인증 신청이 있습니다.",
+        )
             
         return Response({
             "message": "인증 신청서와 서류가 정상적으로 접수되었습니다.",
@@ -127,6 +133,7 @@ class PendingUploadView(APIView):
     def post(self, request):
         user = request.user
         pending_instructor = user.instructor_profile.pending_info
+        previous_status = pending_instructor.status
         # 재제출 시 인증 대기로 되돌리고, 이전 심사 결과(반려 사유·처리자)를 초기화합니다.
         # 과거 반려 사유는 반려 시점 AdminActionLog 에 이미 보존되어 있습니다.
         pending_instructor.status = PendingInstructor.Status.PENDING
@@ -140,4 +147,13 @@ class PendingUploadView(APIView):
             pending_instructor.files.all().delete()
             for file in files:
                 File.objects.create(pending_instructor=pending_instructor, pending_file=file)
+            if previous_status != PendingInstructor.Status.PENDING:
+                from django.utils import timezone
+                from config.apps.adminops.notification_service import notify_admins
+                notify_admins(
+                    kind="verification",
+                    event_key=f"verification-resubmit:{pending_instructor.pk}:{timezone.now().isoformat()}",
+                    target_id=pending_instructor.pk, title="학력 인증 서류가 재제출되었습니다",
+                    body="확인이 필요한 학력 인증 신청이 있습니다.",
+                )
             return Response({"message": "Files uploaded successfully"})

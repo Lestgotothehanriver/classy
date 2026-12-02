@@ -557,6 +557,9 @@ def save_my_registration(
                 "mismatched_fields": mismatched_fields,
             }
 
+        old_fee_status = TutoringResource.objects.filter(
+            registration=registration,
+        ).values_list("fee_payment_status", flat=True).first()
         resource = _sync_resource(
             registration,
             room,
@@ -566,6 +569,14 @@ def save_my_registration(
             proof_files,
         )
         _auto_reject_mismatched_registration(registration, resource)
+        if old_fee_status != "AWAITING_CONFIRMATION" and resource.fee_payment_status == "AWAITING_CONFIRMATION":
+            from config.apps.adminops.notification_service import notify_admins
+            notify_admins(
+                kind="tutoring",
+                event_key=f"fee-confirmation:{registration.pk}:{current_submission.updated_at.isoformat()}",
+                target_id=registration.pk, title="과외 수수료 입금 확인이 필요합니다",
+                body="확인이 필요한 수수료 입금 증빙이 있습니다.",
+            )
         if invoice is not None:
             invoice.refresh_from_db()
         previous_contract_status = registration.contract_status

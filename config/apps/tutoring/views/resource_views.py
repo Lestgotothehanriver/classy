@@ -200,7 +200,17 @@ class TutoringResourceViewSet(viewsets.ModelViewSet):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
+            previous_fee_status = resource.fee_payment_status
             resource.fee_payment_status = 'AWAITING_CONFIRMATION'
             resource.save(update_fields=['fee_payment_status'])
+            if previous_fee_status != 'AWAITING_CONFIRMATION' and resource.registration_id:
+                from django.utils import timezone
+                from config.apps.adminops.notification_service import notify_admins
+                notify_admins(
+                    kind="tutoring",
+                    event_key=f"fee-confirmation-legacy:{resource.pk}:{timezone.now().isoformat()}",
+                    target_id=resource.registration_id, title="과외 수수료 입금 확인이 필요합니다",
+                    body="확인이 필요한 수수료 입금 증빙이 있습니다.",
+                )
 
         return Response({'fee_payment_status': resource.fee_payment_status}, status=status.HTTP_200_OK)

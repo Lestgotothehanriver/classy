@@ -312,6 +312,11 @@ def add_user_message(ticket: SupportTicket, *, user, content: str) -> SupportMes
         updates["resolved_at"] = None
         add_event(ticket, actor=user, event_type="ticket.reopened", payload={"from": SupportTicket.Status.RESOLVED})
     SupportTicket.objects.filter(pk=ticket.pk).update(**updates)
+    from config.apps.adminops.notification_service import notify_admins
+    notify_admins(
+        kind="inquiry", event_key=f"inquiry-reply:{message.pk}", target_id=ticket.pk,
+        title="문의에 답변이 도착했습니다", body="사용자가 문의에 추가 답변을 남겼습니다.",
+    )
     return message
 
 
@@ -498,6 +503,12 @@ def add_conversation_message(
         **{update_field: message.created_at, "updated_at": message.created_at}
     )
     conversation.refresh_from_db()
+    if sender_kind == SupportConversationMessage.SenderKind.MEMBER:
+        from config.apps.adminops.notification_service import notify_admins
+        notify_admins(
+            kind="support_chat", event_key=f"support-message:{message.pk}", target_id=conversation.pk,
+            title="새 고객지원 메시지가 도착했습니다", body="확인이 필요한 고객지원 메시지가 있습니다.",
+        )
     return message
 
 

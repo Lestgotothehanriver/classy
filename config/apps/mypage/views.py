@@ -236,6 +236,12 @@ class InstructorSettlementRequestView(APIView):
             LectureRentalHistory.objects.filter(id__in=rental_ids).update(
                 is_settled=True, settlement=settlement_record
             )
+            from config.apps.adminops.notification_service import notify_admins
+            notify_admins(
+                kind="settlement", event_key=f"settlement:{settlement_record.pk}",
+                target_id=settlement_record.pk, title="새 정산 요청이 접수되었습니다",
+                body="확인이 필요한 정산 요청이 있습니다.",
+            )
 
         logger.debug("[BACKEND_DEBUG_MYPAGE] SettlementRequest SUCCESS - amount: %d", total_cash)
         return Response({

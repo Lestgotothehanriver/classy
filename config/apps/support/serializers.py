@@ -3,6 +3,8 @@
 import os
 from functools import cached_property
 
+from django.db import transaction
+
 from rest_framework import serializers
 
 from config.apps.common.utils import get_absolute_media_url
@@ -155,6 +157,7 @@ class SupportTicketCreateSerializer(serializers.Serializer):
             validate_related_target(user=self.context["request"].user, related_kind=attrs["related_kind"], related_id=attrs.get("related_id"))
         return attrs
 
+    @transaction.atomic
     def create(self, validated_data):
         from .services import add_event, display_name
 
@@ -172,6 +175,11 @@ class SupportTicketCreateSerializer(serializers.Serializer):
         message = SupportMessage.objects.create(ticket=ticket, sender=user, sender_name=display_name(user), sender_kind=SupportMessage.SenderKind.USER, content=content)
         SupportTicket.objects.filter(pk=ticket.pk).update(last_user_message_at=message.created_at)
         add_event(ticket, actor=user, event_type="ticket.created", payload={"ticket_type": ticket.ticket_type})
+        from config.apps.adminops.notification_service import notify_admins
+        notify_admins(
+            kind="inquiry", event_key=f"inquiry-created:{ticket.pk}", target_id=ticket.pk,
+            title="새 문의가 접수되었습니다", body="확인이 필요한 고객 문의가 있습니다.",
+        )
         ticket.refresh_from_db()
         return ticket
 

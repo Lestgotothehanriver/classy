@@ -206,6 +206,11 @@ class ReportCreateSerializer(serializers.Serializer):
                 ReportAttachment(report=report, image=image, position=index)
                 for index, image in enumerate(evidence_images)
             ])
+            from config.apps.adminops.notification_service import notify_admins
+            notify_admins(
+                kind="report", event_key=f"report:{report.pk}", target_id=report.pk,
+                title="새 신고가 접수되었습니다", body="확인이 필요한 신고가 있습니다.",
+            )
 
         return report
 
